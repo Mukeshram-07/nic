@@ -1,13 +1,34 @@
+/**
+ * CONFIGURATION: Google Apps Script Endpoint URL
+ * 
+ * This constant defines the publicly accessible HTTP endpoint where form submissions are sent.
+ * The endpoint is deployed via Google Apps Script and handles data persistence to Google Sheets.
+ * 
+ * To configure for different environments:
+ * 1. Create a Google Sheet and Google Apps Script deployment (see deployment guide)
+ * 2. Replace the placeholder URL below with your Apps Script deployment URL
+ * 3. The URL format is: https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/usercontent
+ * 
+ * Example configurations:
+ * - Development: https://script.google.com/macros/s/DEV_DEPLOYMENT_ID/usercontent
+ * - Staging:     https://script.google.com/macros/s/STAGING_DEPLOYMENT_ID/usercontent
+ * - Production:  https://script.google.com/macros/s/PROD_DEPLOYMENT_ID/usercontent
+ * 
+ * Note: The same code can run in multiple environments by simply updating this constant,
+ * without requiring any other code changes.
+ */
+export const APPS_SCRIPT_ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbzjxj06dc_9X9QSGHwfATC_NSTqUgFf3ievo5Ne7hpRHpL4sY1m-7do6BSRd2UXE-9WRA/exec';
+
 // Toggle inquiry form visibility
-function toggleInquiryForm() {
+export function toggleInquiryForm() {
     const form = document.getElementById('inquiry-form');
     const icon = document.getElementById('form-toggle-icon');
     form.classList.toggle('hidden');
     icon.textContent = form.classList.contains('hidden') ? '▼' : '▲';
 }
 
-// Submit user inquiry - Save to localStorage
-function submitInquiry(event) {
+// Submit user inquiry - POST to Google Apps Script
+export function submitInquiry(event) {
     event.preventDefault(); // Prevent form from submitting normally
     
     const name = document.getElementById('user-name').value.trim();
@@ -18,59 +39,83 @@ function submitInquiry(event) {
 
     // Validation
     if (!name || !email || !phone) {
-        showErrorMessage('❌ Please fill in Name, Email, and Phone');
+        showToast('❌ Please fill in Name, Email, and Phone', 'error');
         return;
     }
 
     if (!isValidEmail(email)) {
-        showErrorMessage('❌ Please enter a valid email address');
+        showToast('❌ Please enter a valid email address', 'error');
         return;
     }
 
     if (!isValidPhone(phone)) {
-        showErrorMessage('❌ Please enter a valid 10-digit phone number');
+        showToast('❌ Please enter a valid 10-digit phone number', 'error');
         return;
     }
 
-    // Prepare data
-    const userData = {
+    // Construct JSON payload (server will add timestamp)
+    const payload = {
         name,
         email,
         phone,
-        stream: stream || 'Not specified',
-        message: message || 'No additional message',
-        timestamp: new Date().toLocaleString('en-IN')
+        stream: stream || '',
+        message: message || ''
     };
 
-    // Save to localStorage
-    saveToLocalStorage(userData);
-    
-    // Show success
-    showSuccessMessage('✅ Thank you! We will contact you shortly.');
-    
-    // Clear and close form
-    clearInquiryForm();
-    toggleInquiryForm();
-    
-    // Log for debugging
-    console.log('📝 New submission:', userData);
+    // Make POST request to Apps Script endpoint
+    makePostRequest(payload);
+}
+
+// Make POST request to Google Apps Script endpoint
+// Uses mode:'no-cors' + text/plain to avoid CORS preflight issues with Apps Script.
+// The response is opaque (status 0) so we treat a resolved fetch as success.
+export function makePostRequest(payload) {
+    fetch(APPS_SCRIPT_ENDPOINT_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(() => {
+        // Opaque response - fetch resolved means request was sent successfully
+        handleSuccess();
+    })
+    .catch(error => {
+        console.error('Network error:', error);
+        handleError();
+    });
 }
 
 
-// Save to browser's localStorage
-function saveToLocalStorage(userData) {
-    try {
-        let users = JSON.parse(localStorage.getItem('nicUserInquiries') || '[]');
-        users.push(userData);
-        localStorage.setItem('nicUserInquiries', JSON.stringify(users));
-        console.log('✅ Data saved! Total submissions:', users.length);
-    } catch (error) {
-        console.error('Error saving to localStorage:', error);
+// Handle successful form submission
+export function handleSuccess() {
+    clearInquiryForm();
+    closeInquiryForm();
+    showToast('✅ Thank you! We will contact you shortly.', 'success');
+}
+
+// Close the inquiry form (hide it and reset toggle icon)
+export function closeInquiryForm() {
+    const form = document.getElementById('inquiry-form');
+    const icon = document.getElementById('form-toggle-icon');
+    if (!form.classList.contains('hidden')) {
+        form.classList.add('hidden');
+    }
+    if (icon) {
+        icon.textContent = '▼';
     }
 }
 
+// Handle failed form submission
+export function handleError() {
+    showToast('❌ Submission failed. Please try again or contact support.', 'error');
+    // Form fields and visibility are preserved (not cleared, not toggled)
+}
+
 // Clear form after submission
-function clearInquiryForm() {
+export function clearInquiryForm() {
     document.getElementById('user-name').value = '';
     document.getElementById('user-email').value = '';
     document.getElementById('user-phone').value = '';
@@ -78,82 +123,27 @@ function clearInquiryForm() {
     document.getElementById('user-message').value = '';
 }
 
+// Unified toast notification function
+export function showToast(message, type = 'success') {
+    const bgColor = type === 'success' ? 'bg-emerald-600' : 'bg-red-600';
+    const toastDiv = document.createElement('div');
+    toastDiv.className = `fixed top-4 right-4 ${bgColor} text-white px-6 py-3 rounded-lg shadow-lg z-50 animate-fade-up`;
+    toastDiv.textContent = message;
+    document.body.appendChild(toastDiv);
+    
+    setTimeout(() => {
+        toastDiv.remove();
+    }, 3000);
+}
+
 // Validation functions
-function isValidEmail(email) {
+export function isValidEmail(email) {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return emailRegex.test(email);
 }
 
-function isValidPhone(phone) {
+export function isValidPhone(phone) {
+    // Require exactly 10 consecutive digits - no spaces or other characters
     const phoneRegex = /^\d{10}$/;
-    return phoneRegex.test(phone.replace(/\D/g, ''));
+    return phoneRegex.test(phone);
 }
-
-// Show success message
-function showSuccessMessage(message) {
-    const alertDiv = document.createElement('div');
-    alertDiv.className = 'fixed top-4 right-4 bg-emerald-600 text-white px-6 py-3 rounded-lg shadow-lg z-50 animate-fade-up';
-    alertDiv.textContent = message;
-    document.body.appendChild(alertDiv);
-    
-    setTimeout(() => {
-        alertDiv.remove();
-    }, 3000);
-}
-
-// Show error message
-function showErrorMessage(message) {
-    const alertDiv = document.createElement('div');
-    alertDiv.className = 'fixed top-4 right-4 bg-red-600 text-white px-6 py-3 rounded-lg shadow-lg z-50 animate-fade-up';
-    alertDiv.textContent = message;
-    document.body.appendChild(alertDiv);
-    
-    setTimeout(() => {
-        alertDiv.remove();
-    }, 3000);
-}
-
-// Export user data to CSV (for local viewing)
-function exportUsersToCSV() {
-    const users = JSON.parse(localStorage.getItem('nicUserInquiries') || '[]');
-    
-    if (users.length === 0) {
-        alert('No user data to export');
-        return;
-    }
-
-    let csv = 'Timestamp,Name,Email,Phone,Stream,Message\n';
-    users.forEach(user => {
-        const row = [
-            user.timestamp || '',
-            `"${user.name}"`,
-            user.email,
-            user.phone,
-            user.stream || '',
-            `"${user.message || ''}"`.replace(/"/g, '""')
-        ];
-        csv += row.join(',') + '\n';
-    });
-
-    // Download CSV file
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', `nic_users_${new Date().toISOString().split('T')[0]}.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-}
-
-// Get all users from localStorage
-function getAllUsers() {
-    return JSON.parse(localStorage.getItem('nicUserInquiries') || '[]');
-}
-
-// Initialize - check if there are existing users
-window.addEventListener('load', function() {
-    const users = getAllUsers();
-    console.log(`NIC Portal initialized. Currently tracking ${users.length} user inquiries.`);
-});

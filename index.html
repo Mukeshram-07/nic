@@ -1717,24 +1717,7 @@
       { sl: 173, name: "Hindustan Institute of Technology & Science (HITS)", location: "Padur, OMR, Chennai", district: "Chengalpattu", page: "P. 287–290" },
       { sl: 174, name: "Shiv Nadar University Chennai", location: "Kalavakkam, OMR, Chennai", district: "Chengalpattu", page: "P. 298" }
     ];
-
-    // Collapsible Inquiry Form Handlers
-    function toggleInquiryForm() {
-      const form = document.getElementById('inquiry-form');
-      const icon = document.getElementById('form-toggle-icon');
-      if (!form) return;
-      const isHidden = form.classList.toggle('hidden');
-      if (icon) icon.textContent = isHidden ? '▼' : '▲';
-    }
-
-    function submitInquiry(event) {
-      event.preventDefault();
-      const nameInput = document.getElementById('user-name');
-      const name = nameInput ? nameInput.value.trim() : 'Student';
-      showToast(`Thank you, ${name}! Our NIC counsellor will send the exact PDF fee sheet shortly.`);
-      document.getElementById('inquiry-form').reset();
-      toggleInquiryForm();
-    }
+    // Inquiry Form Handlers moved to user-data-handler.js module
 
     function handleMarqueeMasterLookup(term) {
       switchMainTab('master-index');
@@ -2321,5 +2304,15 @@
       renderMasterIndexTable();
     });
   </script>
-</body>
-</html>
+
+  <!-- Load Form Handler Functions -->
+  <script type="module">
+    import { 
+      toggleInquiryForm, 
+      submitInquiry 
+    } from './user-data-handler.js';
+    
+    // Expose to global scope for HTML onclick/onsubmit handlers
+    window.toggleInquiryForm = toggleInquiryForm;
+    window.submitInquiry = submitInquiry;
+  </script>

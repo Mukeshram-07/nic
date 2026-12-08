@@ -172,18 +172,15 @@ nic-college-portal/
 ### Form Handling (`user-data-handler.js`)
 - `toggleInquiryForm()` - Show/hide counseling form
 - `submitInquiry(event)` - Validate and submit form data
-- `saveToLocalStorage(userData)` - Store data in browser
 - `clearInquiryForm()` - Reset form fields
-- `exportUsersToCSV()` - Download submissions as CSV
 
 ### Validation Functions
 - `isValidEmail(email)` - Email format validation
 - `isValidPhone(phone)` - Phone number (10-digit) validation
 
 ### UI Functions
-- `showSuccessMessage(message)` - Green success notification
-- `showErrorMessage(message)` - Red error notification
-- `getAllUsers()` - Retrieve all stored submissions
+- `showToast(message, type)` - Unified toast notification ('success' = emerald, 'error' = red), auto-dismisses after 3 seconds
+- `toggleInquiryForm()` - Show/hide the inquiry form
 
 ---
 

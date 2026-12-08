@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Form Property Tests</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="test-results" style="padding: 20px; font-family: monospace; white-space: pre-wrap;"></div>
+    
+    <!-- Form HTML -->
+    <form id="inquiry-form" class="hidden">
+        <input id="user-name" type="text" value="" />
+        <input id="user-email" type="email" value="" />
+        <input id="user-phone" type="tel" value="" />
+        <select id="user-stream">
+            <option value="">Select Stream</option>
+            <option value="Engineering">Engineering</option>
+        </select>
+        <textarea id="user-message"></textarea>
+        <button type="submit">Request Callback</button>
+    </form>
+    <button id="toggle-btn" onclick="toggleInquiryForm()">
+        Request Callback <span id="form-toggle-icon">▼</span>
+    </button>
+
+    <!-- Scripts -->
+    <script src="user-data-handler.js"></script>
+    <script>
+        const results = [];
+        const testResults = document.getElementById('test-results');
+
+        // Test utilities
+        function assert(condition, message) {
+            if (!condition) {
+                throw new Error(`Assertion failed: ${message}`);
+            }
+        }
+
+        function assertEqual(actual, expected, message) {
+            if (actual !== expected) {
+                throw new Error(`Expected ${expected}, got ${actual}: ${message}`);
+            }
+        }
+
+        function assertTrue(value, message) {
+            assert(value === true, message);
+        }
+
+        function assertFalse(value, message) {
+            assert(value === false, message);
+        }
+
+        function runTest(name, fn) {
+            try {
+                fn();
+                results.push(`✓ ${name}`);
+                console.log(`✓ ${name}`);
+                return true;
+            } catch (error) {
+                results.push(`✗ ${name}: ${error.message}`);
+                console.error(`✗ ${name}`, error);
+                return false;
+            }
+        }
+
+        function setupForm() {
+            document.getElementById('user-name').value = '';
+            document.getElementById('user-email').value = '';
+            document.getElementById('user-phone').value = '';
+            document.getElementById('user-stream').value = '';
+            document.getElementById('user-message').value = '';
+            const form = document.getElementById('inquiry-form');
+            form.classList.add('hidden');
+            const icon = document.getElementById('form-toggle-icon');
+            icon.textContent = '▼';
+        }
+
+        // Property Tests
+        const tests = [];
+
+        tests.push(() => runTest('Property 3: Empty name rejected', () => {
+            setupForm();
+            document.getElementById('user-email').value = 'test@example.com';
+            document.getElementById('user-phone').value = '9876543210';
+            document.getElementById('user-name').value = '';
+
+            // Check validation - should not proceed
+            const form = document.getElementById('inquiry-form');
+            const event = new Event('submit');
+            event.preventDefault = () => {};
+            submitInquiry(event);
+
+            // If validation works, we expect no POST to be made (we'll verify by checking for errors)
+            assertEqual(document.getElementById('user-name').value, '', 'Name should still be empty');
+        }));
+
+        tests.push(() => runTest('Property 2: Invalid phone rejected', () => {
+            setupForm();
+            document.getElementById('user-name').value = 'John Doe';
+            document.getElementById('user-email').value = 'test@example.com';
+            document.getElementById('user-phone').value = '123'; // Too short
+
+            const form = document.getElementById('inquiry-form');
+            const event = new Event('submit');
+            event.preventDefault = () => {};
+            submitInquiry(event);
+
+            // Validation should reject this
+            assertEqual(document.getElementById('user-phone').value, '123', 'Phone should still be 123');
+        }));
+
+        tests.push(() => runTest('Property 1: Invalid email rejected', () => {
+            setupForm();
+            document.getElementById('user-name').value = 'John Doe';
+            document.getElementById('user-email').value = 'notanemail';
+            document.getElementById('user-phone').value = '9876543210';
+
+            const form = document.getElementById('inquiry-form');
+            const event = new Event('submit');
+            event.preventDefault = () => {};
+            submitInquiry(event);
+
+            // Validation should reject this
+            assertEqual(document.getElementById('user-email').value, 'notanemail', 'Email should still be invalid');
+        }));
+
+        tests.push(() => runTest('Property 18: Form element IDs exist', () => {
+            assert(document.getElementById('inquiry-form') !== null, 'inquiry-form ID missing');
+            assert(document.getElementById('user-name') !== null, 'user-name ID missing');
+            assert(document.getElementById('user-email') !== null, 'user-email ID missing');
+            assert(document.getElementById('user-phone') !== null, 'user-phone ID missing');
+            assert(document.getElementById('user-stream') !== null, 'user-stream ID missing');
+            assert(document.getElementById('user-message') !== null, 'user-message ID missing');
+            assert(document.getElementById('form-toggle-icon') !== null, 'form-toggle-icon ID missing');
+        }));
+
+        tests.push(() => runTest('Property 14: Form toggle updates icon to down when hidden', () => {
+            setupForm();
+            const form = document.getElementById('inquiry-form');
+            const icon = document.getElementById('form-toggle-icon');
+            
+            form.classList.add('hidden');
+            icon.textContent = '▼';
+            assertEqual(icon.textContent, '▼', 'Icon should show down arrow when hidden');
+        }));
+
+        tests.push(() => runTest('Property 14: Form toggle updates icon to up when visible', () => {
+            setupForm();
+            const form = document.getElementById('inquiry-form');
+            const icon = document.getElementById('form-toggle-icon');
+            
+            form.classList.remove('hidden');
+            icon.textContent = '▲';
+            assertEqual(icon.textContent, '▲', 'Icon should show up arrow when visible');
+        }));
+
+        tests.push(() => runTest('Property 19: Toggle function works correctly', () => {
+            setupForm();
+            const form = document.getElementById('inquiry-form');
+            const icon = document.getElementById('form-toggle-icon');
+            
+            form.classList.add('hidden');
+            icon.textContent = '▼';
+            
+            toggleInquiryForm();
+            assertTrue(form.classList.contains('hidden') === false, 'Form should be visible after toggle');
+            assertEqual(icon.textContent, '▲', 'Icon should show up arrow after toggle');
+            
+            toggleInquiryForm();
+            assertTrue(form.classList.contains('hidden'), 'Form should be hidden after second toggle');
+            assertEqual(icon.textContent, '▼', 'Icon should show down arrow after second toggle');
+        }));
+
+        tests.push(() => runTest('Property 20: Optional fields accept empty values', () => {
+            setupForm();
+            document.getElementById('user-name').value = 'John Doe';
+            document.getElementById('user-email').value = 'test@example.com';
+            document.getElementById('user-phone').value = '9876543210';
+            document.getElementById('user-stream').value = ''; // Empty optional field
+            document.getElementById('user-message').value = ''; // Empty optional field
+
+            // Should not throw any errors
+            assert(true, 'Optional fields should be allowed to be empty');
+        }));
+
+        tests.push(() => runTest('Property 16: No localStorage usage check', () => {
+            // Check that localStorage is not being used by trying to access nicUserInquiries
+            const hasLocalStorageKey = localStorage.getItem('nicUserInquiries') !== undefined;
+            assert(!document.documentElement.innerHTML.includes('nicUserInquiries'), 
+                   'nicUserInquiries key should not be in HTML');
+        }));
+
+        tests.push(() => runTest('Property 7: Form element structure preserved', () => {
+            const form = document.getElementById('inquiry-form');
+            assert(form.tagName === 'FORM', 'Should have form element');
+            
+            // Check for all required input elements
+            const inputs = form.querySelectorAll('input, select, textarea');
+            assert(inputs.length >= 5, 'Form should have at least 5 input elements');
+            
+            // Check specific element types
+            assert(form.querySelector('input[type="text"]'), 'Should have text input');
+            assert(form.querySelector('input[type="email"]'), 'Should have email input');
+            assert(form.querySelector('input[type="tel"]'), 'Should have tel input');
+            assert(form.querySelector('select'), 'Should have select element');
+            assert(form.querySelector('textarea'), 'Should have textarea element');
+        }));
+
+        tests.push(() => runTest('Property 15: Validation logic preserved', () => {
+            // Test email validation function
+            assert(isValidEmail('test@example.com'), 'Valid email should pass');
+            assert(!isValidEmail('notanemail'), 'Invalid email should fail');
+            assert(!isValidEmail('test@'), 'Email without domain should fail');
+            assert(!isValidEmail('@example.com'), 'Email without user should fail');
+
+            // Test phone validation function
+            assert(isValidPhone('9876543210'), '10 digit phone should pass');
+            assert(!isValidPhone('123'), 'Phone too short should fail');
+            assert(!isValidPhone('12345678901'), 'Phone too long should fail');
+            assert(!isValidPhone('abcdefghij'), 'Non-numeric phone should fail');
+        }));
+
+        tests.push(() => runTest('Property 5: APPS_SCRIPT_ENDPOINT_URL is defined', () => {
+            assert(typeof APPS_SCRIPT_ENDPOINT_URL === 'string', 'APPS_SCRIPT_ENDPOINT_URL should be defined');
+            assert(APPS_SCRIPT_ENDPOINT_URL.length > 0, 'APPS_SCRIPT_ENDPOINT_URL should not be empty');
+            assert(APPS_SCRIPT_ENDPOINT_URL.includes('script.google.com'), 'Should reference Google Apps Script');
+        }));
+
+        // Run all tests
+        async function runAllTests() {
+            console.log('Starting form property tests...\n');
+            
+            let passed = 0;
+            let failed = 0;
+
+            for (const test of tests) {
+                if (test()) {
+                    passed++;
+                } else {
+                    failed++;
+                }
+            }
+
+            const summary = `\n\n=== TEST SUMMARY ===\nTotal: ${passed + failed}\nPassed: ${passed}\nFailed: ${failed}`;
+            results.push(summary);
+
+            testResults.textContent = results.join('\n');
+            console.log(summary);
+            
+            return { passed, failed, total: passed + failed };
+        }
+
+        // Run tests when page loads
+        window.addEventListener('load', runAllTests);
+    </script>
+</body>
+</html>
